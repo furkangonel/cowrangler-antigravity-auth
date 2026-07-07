@@ -1,0 +1,6 @@
+{
+  "id": "cowrangler-antigravity-auth",
+  "name": "Antigravity Auth",
+  "version": "1.0.0",
+  "description": "Enables Google Antigravity OAuth authentication for Gemini and Claude models."
+}

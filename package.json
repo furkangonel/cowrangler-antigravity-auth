@@ -1,0 +1,22 @@
+{
+  "name": "cowrangler-antigravity-auth",
+  "version": "1.0.0",
+  "description": "Google Antigravity OAuth login and LLM request interceptor plugin for Cowrangler",
+  "main": "./index.js",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild index.ts --bundle --platform=node --format=esm --outfile=index.js --external:proper-lockfile --external:xdg-basedir"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "esbuild": "^0.20.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "@openauthjs/openauth": "^0.4.3",
+    "proper-lockfile": "^4.1.2",
+    "xdg-basedir": "^5.1.0",
+    "zod": "^3.22.4"
+  }
+}
