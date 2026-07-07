@@ -11446,6 +11446,7 @@ function prepareAntigravityRequest(input2, init, accessToken, projectId, endpoin
   }
   headers.set("Authorization", `Bearer ${accessToken}`);
   headers.delete("x-api-key");
+  headers.delete("x-goog-api-key");
   headers.delete("x-goog-user-project");
   const match = input2.match(/\/models\/([^:]+):(\w+)/);
   if (!match) {
