@@ -6,7 +6,8 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "build": "esbuild index.ts --bundle --platform=node --format=esm --outfile=index.js --external:proper-lockfile --external:xdg-basedir"
+    "build": "esbuild index.ts --bundle --platform=node --format=esm --outfile=index.js --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
+    "deploy": "npm run build && mkdir -p ~/.cowrangler/plugins/cowrangler-antigravity-auth && cp -r index.js plugin.json ~/.cowrangler/plugins/cowrangler-antigravity-auth/"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
