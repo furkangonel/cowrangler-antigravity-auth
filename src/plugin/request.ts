@@ -1146,6 +1146,15 @@ export function prepareAntigravityRequest(
         }
 
         // Normalize tools. For Claude models, keep full function declarations (names + schemas).
+        // The AI SDK sometimes sends `tools` as a plain object { functionDeclarations: [...] }
+        // instead of an array. Normalise to an array first so the code below always works.
+        if (
+          requestPayload.tools !== null &&
+          typeof requestPayload.tools === "object" &&
+          !Array.isArray(requestPayload.tools)
+        ) {
+          requestPayload.tools = [requestPayload.tools as any];
+        }
         const hasTools = Array.isArray(requestPayload.tools) && requestPayload.tools.length > 0;
 
         if (hasTools) {
@@ -1238,10 +1247,15 @@ export function prepareAntigravityRequest(
                   tool.custom?.description ||
                   "";
 
+                const normalizedSchema = normalizeSchema(schema);
                 functionDeclarations.push({
                   name,
                   description: String(description || ""),
-                  parameters: normalizeSchema(schema),
+                  // Only `parameters` here — the Antigravity server's Gemini API layer does not
+                  // accept `input_schema` in functionDeclarations (it's a Claude-only field).
+                  // The server converts `parameters` → `input_schema` internally when forwarding
+                  // to Claude. Our normalization ensures every tool has a valid `parameters` object.
+                  parameters: normalizedSchema,
                 });
 
                 toolDebugSummaries.push(
@@ -1267,6 +1281,32 @@ export function prepareAntigravityRequest(
               }
 
               // Preserve any non-function tool entries (e.g., codeExecution) untouched.
+              // However, if the tool has a `custom` property without `input_schema`,
+              // inject a minimal schema to satisfy the Anthropic/Antigravity API requirement:
+              //   tools.N.custom.input_schema: Field required
+              if (tool.custom && typeof tool.custom === "object") {
+                const customObj = tool.custom as Record<string, unknown>;
+                if (!customObj.input_schema) {
+                  toolDebugMissing += 1;
+                  passthroughTools.push({
+                    ...tool,
+                    custom: {
+                      ...customObj,
+                      input_schema: {
+                        type: "object",
+                        properties: {
+                          [EMPTY_SCHEMA_PLACEHOLDER_NAME]: {
+                            type: "boolean",
+                            description: EMPTY_SCHEMA_PLACEHOLDER_DESCRIPTION,
+                          },
+                        },
+                        required: [EMPTY_SCHEMA_PLACEHOLDER_NAME],
+                      },
+                    },
+                  });
+                  return;
+                }
+              }
               passthroughTools.push(tool);
             });
 

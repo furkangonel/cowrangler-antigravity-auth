@@ -244,10 +244,14 @@ export function normalizeClaudeTools(
         (t.custom as Record<string, unknown> | undefined)?.description ||
         "";
 
+      const normalizedSchema = normalizeSchema(schema);
       functionDeclarations.push({
         name,
         description: String(description || ""),
-        parameters: normalizeSchema(schema),
+        // Only `parameters` here — the Antigravity server's Gemini API layer does not
+        // accept `input_schema` in functionDeclarations (it's a Claude-only field).
+        // The server converts `parameters` → `input_schema` internally when forwarding to Claude.
+        parameters: normalizedSchema,
       });
 
       toolDebugSummaries.push(
@@ -274,7 +278,33 @@ export function normalizeClaudeTools(
       return;
     }
 
-    // Preserve any non-function tool entries (e.g., codeExecution) untouched
+    // Preserve any non-function tool entries (e.g., codeExecution) untouched.
+    // However, if the tool has a `custom` property without `input_schema`,
+    // inject a minimal schema to satisfy the Anthropic/Antigravity API requirement:
+    //   tools.N.custom.input_schema: Field required
+    const passT = tool as Record<string, unknown>;
+    if (passT.custom && typeof passT.custom === "object") {
+      const customObj = passT.custom as Record<string, unknown>;
+      if (!customObj.input_schema) {
+        toolDebugMissing += 1;
+        const patchedTool = { ...passT };
+        patchedTool.custom = {
+          ...customObj,
+          input_schema: {
+            type: "object",
+            properties: {
+              [EMPTY_SCHEMA_PLACEHOLDER_NAME]: {
+                type: "boolean",
+                description: EMPTY_SCHEMA_PLACEHOLDER_DESCRIPTION,
+              },
+            },
+            required: [EMPTY_SCHEMA_PLACEHOLDER_NAME],
+          },
+        };
+        passthroughTools.push(patchedTool);
+        return;
+      }
+    }
     passthroughTools.push(tool);
   });
 

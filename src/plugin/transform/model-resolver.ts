@@ -54,6 +54,10 @@ export const MODEL_ALIASES: Record<string, string> = {
   "gemini-claude-opus-4-6-thinking-high": "claude-opus-4-6-thinking",
   "gemini-claude-sonnet-4-6": "claude-sonnet-4-6",
 
+  // antigravity- prefix Claude models (used by Cowrangler's model picker)
+  "claude-sonnet-4-6-thinking": "claude-sonnet-4-6-thinking",
+  "claude-opus-4-6-thinking": "claude-opus-4-6-thinking",
+
   // Image generation models - only gemini-3-pro-image is available via Antigravity API
   // Note: gemini-2.5-flash-image (Nano Banana) is NOT supported by Antigravity - only Google AI API
   // Reference: Antigravity-Manager/src-tauri/src/proxy/common/model_mapping.rs
