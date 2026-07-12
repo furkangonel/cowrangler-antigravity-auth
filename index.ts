@@ -4,10 +4,11 @@ import { authorizeAntigravity, exchangeAntigravity } from "./src/antigravity/oau
 export async function setup(ctx: any) {
   // 1. Register custom models in Cowrangler
   const models = [
-    { id: "google/antigravity-gemini-3-pro", name: "Gemini 3 Pro (Antigravity)", thinking: true },
-    { id: "google/antigravity-gemini-3-flash", name: "Gemini 3 Flash (Antigravity)", thinking: true },
-    { id: "google/antigravity-claude-opus-4-6-thinking", name: "Claude Opus 4.6 (Antigravity)", thinking: true },
-    { id: "google/antigravity-claude-sonnet-4-6", name: "Claude Sonnet 4.6 (Antigravity)", thinking: false },
+    { id: "google/antigravity-gemini-3.5-flash", name: "Gemini 3.5 Flash (Antigravity)", thinking: true, vision: true },
+    { id: "google/antigravity-gemini-3.1-pro", name: "Gemini 3.1 Pro (Antigravity)", thinking: true, vision: true },
+    { id: "google/antigravity-claude-sonnet-4-6-thinking", name: "Claude Sonnet 4.6 Thinking (Antigravity)", thinking: true, vision: true },
+    { id: "google/antigravity-claude-opus-4-6-thinking", name: "Claude Opus 4.6 Thinking (Antigravity)", thinking: true, vision: true },
+    { id: "google/antigravity-gpt-oss-120b-medium", name: "GPT-OSS 120B Medium (Antigravity)", thinking: false, vision: false },
   ];
 
   for (const m of models) {
@@ -17,7 +18,7 @@ export async function setup(ctx: any) {
       inputPricePerMToken: 0,
       outputPricePerMToken: 0,
       supportsThinking: m.thinking,
-      supportsVision: true,
+      supportsVision: m.vision,
       supportsCaching: true,
       nativeToolCalling: true,
       provider: "google",

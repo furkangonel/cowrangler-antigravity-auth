@@ -7799,13 +7799,18 @@ var DEFAULT_MODALITIES = {
   input: ["text", "image", "pdf"],
   output: ["text"]
 };
+var TEXT_ONLY_MODALITIES = {
+  input: ["text"],
+  output: ["text"]
+};
 var COWRANGLER_MODEL_DEFINITIONS = {
-  "antigravity-gemini-3-pro": {
-    name: "Gemini 3 Pro (Antigravity)",
-    limit: { context: 1048576, output: 65535 },
+  "antigravity-gemini-3.5-flash": {
+    name: "Gemini 3.5 Flash (Antigravity)",
+    limit: { context: 1048576, output: 65536 },
     modalities: DEFAULT_MODALITIES,
     variants: {
       low: { thinkingLevel: "low" },
+      medium: { thinkingLevel: "medium" },
       high: { thinkingLevel: "high" }
     }
   },
@@ -7818,21 +7823,14 @@ var COWRANGLER_MODEL_DEFINITIONS = {
       high: { thinkingLevel: "high" }
     }
   },
-  "antigravity-gemini-3-flash": {
-    name: "Gemini 3 Flash (Antigravity)",
-    limit: { context: 1048576, output: 65536 },
+  "antigravity-claude-sonnet-4-6-thinking": {
+    name: "Claude Sonnet 4.6 Thinking (Antigravity)",
+    limit: { context: 2e5, output: 64e3 },
     modalities: DEFAULT_MODALITIES,
     variants: {
-      minimal: { thinkingLevel: "minimal" },
-      low: { thinkingLevel: "low" },
-      medium: { thinkingLevel: "medium" },
-      high: { thinkingLevel: "high" }
+      low: { thinkingConfig: { thinkingBudget: 8192 } },
+      max: { thinkingConfig: { thinkingBudget: 32768 } }
     }
-  },
-  "antigravity-claude-sonnet-4-6": {
-    name: "Claude Sonnet 4.6 (Antigravity)",
-    limit: { context: 2e5, output: 64e3 },
-    modalities: DEFAULT_MODALITIES
   },
   "antigravity-claude-opus-4-6-thinking": {
     name: "Claude Opus 4.6 Thinking (Antigravity)",
@@ -7843,35 +7841,10 @@ var COWRANGLER_MODEL_DEFINITIONS = {
       max: { thinkingConfig: { thinkingBudget: 32768 } }
     }
   },
-  "gemini-2.5-flash": {
-    name: "Gemini 2.5 Flash (Gemini CLI)",
-    limit: { context: 1048576, output: 65536 },
-    modalities: DEFAULT_MODALITIES
-  },
-  "gemini-2.5-pro": {
-    name: "Gemini 2.5 Pro (Gemini CLI)",
-    limit: { context: 1048576, output: 65536 },
-    modalities: DEFAULT_MODALITIES
-  },
-  "gemini-3-flash-preview": {
-    name: "Gemini 3 Flash Preview (Gemini CLI)",
-    limit: { context: 1048576, output: 65536 },
-    modalities: DEFAULT_MODALITIES
-  },
-  "gemini-3-pro-preview": {
-    name: "Gemini 3 Pro Preview (Gemini CLI)",
-    limit: { context: 1048576, output: 65535 },
-    modalities: DEFAULT_MODALITIES
-  },
-  "gemini-3.1-pro-preview": {
-    name: "Gemini 3.1 Pro Preview (Gemini CLI)",
-    limit: { context: 1048576, output: 65535 },
-    modalities: DEFAULT_MODALITIES
-  },
-  "gemini-3.1-pro-preview-customtools": {
-    name: "Gemini 3.1 Pro Preview Custom Tools (Gemini CLI)",
-    limit: { context: 1048576, output: 65535 },
-    modalities: DEFAULT_MODALITIES
+  "antigravity-gpt-oss-120b-medium": {
+    name: "GPT-OSS 120B Medium (Antigravity)",
+    limit: { context: 131072, output: 32768 },
+    modalities: TEXT_ONLY_MODALITIES
   }
 };
 
@@ -11868,7 +11841,10 @@ var MODEL_ALIASES = {
   "gemini-claude-opus-4-6-thinking-low": "claude-opus-4-6-thinking",
   "gemini-claude-opus-4-6-thinking-medium": "claude-opus-4-6-thinking",
   "gemini-claude-opus-4-6-thinking-high": "claude-opus-4-6-thinking",
-  "gemini-claude-sonnet-4-6": "claude-sonnet-4-6"
+  "gemini-claude-sonnet-4-6": "claude-sonnet-4-6",
+  // antigravity- prefix Claude models (used by Cowrangler's model picker)
+  "claude-sonnet-4-6-thinking": "claude-sonnet-4-6-thinking",
+  "claude-opus-4-6-thinking": "claude-opus-4-6-thinking"
   // Image generation models - only gemini-3-pro-image is available via Antigravity API
   // Note: gemini-2.5-flash-image (Nano Banana) is NOT supported by Antigravity - only Google AI API
   // Reference: Antigravity-Manager/src-tauri/src/proxy/common/model_mapping.rs
@@ -13342,6 +13318,9 @@ ${hint}`;
             delete requestPayload.extra_body;
           }
         }
+        if (requestPayload.tools !== null && typeof requestPayload.tools === "object" && !Array.isArray(requestPayload.tools)) {
+          requestPayload.tools = [requestPayload.tools];
+        }
         const hasTools = Array.isArray(requestPayload.tools) && requestPayload.tools.length > 0;
         if (hasTools) {
           if (isClaude) {
@@ -13387,10 +13366,15 @@ ${hint}`;
                 let name = decl?.name || tool2.name || tool2.function?.name || tool2.custom?.name || `tool-${functionDeclarations.length}`;
                 name = String(name).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
                 const description = decl?.description || tool2.description || tool2.function?.description || tool2.custom?.description || "";
+                const normalizedSchema = normalizeSchema(schema);
                 functionDeclarations.push({
                   name,
                   description: String(description || ""),
-                  parameters: normalizeSchema(schema)
+                  // Only `parameters` here — the Antigravity server's Gemini API layer does not
+                  // accept `input_schema` in functionDeclarations (it's a Claude-only field).
+                  // The server converts `parameters` → `input_schema` internally when forwarding
+                  // to Claude. Our normalization ensures every tool has a valid `parameters` object.
+                  parameters: normalizedSchema
                 });
                 toolDebugSummaries.push(
                   `decl=${name},src=${source},hasSchema=${schema ? "y" : "n"}`
@@ -13403,6 +13387,29 @@ ${hint}`;
               if (tool2.function || tool2.custom || tool2.parameters || tool2.input_schema || tool2.inputSchema) {
                 pushDeclaration(tool2.function ?? tool2.custom ?? tool2, "function/custom");
                 return;
+              }
+              if (tool2.custom && typeof tool2.custom === "object") {
+                const customObj = tool2.custom;
+                if (!customObj.input_schema) {
+                  toolDebugMissing += 1;
+                  passthroughTools.push({
+                    ...tool2,
+                    custom: {
+                      ...customObj,
+                      input_schema: {
+                        type: "object",
+                        properties: {
+                          [EMPTY_SCHEMA_PLACEHOLDER_NAME]: {
+                            type: "boolean",
+                            description: EMPTY_SCHEMA_PLACEHOLDER_DESCRIPTION
+                          }
+                        },
+                        required: [EMPTY_SCHEMA_PLACEHOLDER_NAME]
+                      }
+                    }
+                  });
+                  return;
+                }
               }
               passthroughTools.push(tool2);
             });
@@ -18856,10 +18863,11 @@ function isExplicitQuotaFromUrl(urlString) {
 // index.ts
 async function setup(ctx) {
   const models = [
-    { id: "google/antigravity-gemini-3-pro", name: "Gemini 3 Pro (Antigravity)", thinking: true },
-    { id: "google/antigravity-gemini-3-flash", name: "Gemini 3 Flash (Antigravity)", thinking: true },
-    { id: "google/antigravity-claude-opus-4-6-thinking", name: "Claude Opus 4.6 (Antigravity)", thinking: true },
-    { id: "google/antigravity-claude-sonnet-4-6", name: "Claude Sonnet 4.6 (Antigravity)", thinking: false }
+    { id: "google/antigravity-gemini-3.5-flash", name: "Gemini 3.5 Flash (Antigravity)", thinking: true, vision: true },
+    { id: "google/antigravity-gemini-3.1-pro", name: "Gemini 3.1 Pro (Antigravity)", thinking: true, vision: true },
+    { id: "google/antigravity-claude-sonnet-4-6-thinking", name: "Claude Sonnet 4.6 Thinking (Antigravity)", thinking: true, vision: true },
+    { id: "google/antigravity-claude-opus-4-6-thinking", name: "Claude Opus 4.6 Thinking (Antigravity)", thinking: true, vision: true },
+    { id: "google/antigravity-gpt-oss-120b-medium", name: "GPT-OSS 120B Medium (Antigravity)", thinking: false, vision: false }
   ];
   for (const m of models) {
     ctx.registerModel(m.id, {
@@ -18868,7 +18876,7 @@ async function setup(ctx) {
       inputPricePerMToken: 0,
       outputPricePerMToken: 0,
       supportsThinking: m.thinking,
-      supportsVision: true,
+      supportsVision: m.vision,
       supportsCaching: true,
       nativeToolCalling: true,
       provider: "google",
